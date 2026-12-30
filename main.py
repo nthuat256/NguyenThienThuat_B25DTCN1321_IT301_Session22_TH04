@@ -21,38 +21,59 @@ def show_table(car):
         print("Bậc %d (%s): %s/km" % (k + 1, to, money(rate)))
 
 
+def print_trip(distance, tier, cost):
+    """Dùng chung cách hiển thị cho một hoặc nhiều chuyến."""
+    print(f"{show_km(distance)} | bậc {tier + 1} | {money(cost)}")
+
+
+def select_car():
+    print("4. Xe 4 chỗ")
+    print("7. Xe 7 chỗ")
+    car = check_car(input("Chọn loại xe (4/7): "))
+    print(f"Đang tính cho xe {car} chỗ")
+    return car
+
+
+def calculate_one(car):
+    distance = parse_km(input("Quãng đường (km): "))
+    print_trip(distance, tier_of(distance), fare(car, distance))
+
+
+def calculate_many(car):
+    # Chỉ hiển thị khi tất cả chuyến đã hợp lệ.
+    trips = many_trips(car, input("Nhập các chuyến (cách nhau bằng dấu ;): "))
+    total = 0
+    for distance, tier, cost in trips:
+        print_trip(distance, tier, cost)
+        total += cost
+    print(f"Tổng {len(trips)} chuyến: {money(total)}")
+
+
 def main():
-    """Vòng lặp menu; bắt đầu với xe 4 chỗ; lỗi dữ liệu in "Lỗi: <thông báo>"."""
     car = "4"
     while True:
         show_menu(car)
         try:
             choice = input("Chọn chức năng (1-5): ").strip()
-            if choice == "1":
-                show_table(car)
-            elif choice == "2":
-                print("4. Xe 4 chỗ")
-                print("7. Xe 7 chỗ")
-                car = check_car(input("Chọn loại xe (4/7): "))
-                print(f"Đang tính cho xe {car} chỗ")
-            elif choice == "3":
-                tenths = parse_km(input("Quãng đường (km): "))
-                print(f"{show_km(tenths)} | bậc {tier_of(tenths) + 1} | {money(fare(car, tenths))}")
-            elif choice == "4":
-                # Kiểm tra toàn bộ trước khi in bất kỳ chuyến nào.
-                rows = many_trips(car, input("Nhập các chuyến (cách nhau bằng dấu ;): "))
-                for tenths, tier, cost in rows:
-                    print(f"{show_km(tenths)} | bậc {tier + 1} | {money(cost)}")
-                print(f"Tổng {len(rows)} chuyến: {money(sum(row[2] for row in rows))}")
-            elif choice == "5":
-                print("Tạm biệt!")
-                break
-            else:
-                print("Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.")
+
+            match choice:
+                case "1":
+                    show_table(car)
+                case "2":
+                    car = select_car()
+                case "3":
+                    calculate_one(car)
+                case "4":
+                    calculate_many(car)
+                case "5":
+                    print("Tạm biệt!")
+                    return
+                case _:
+                    print("Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.")
         except ValueError as error:
             print(f"Lỗi: {error}")
         except EOFError:
-            break
+            return
 
 
 if __name__ == "__main__":

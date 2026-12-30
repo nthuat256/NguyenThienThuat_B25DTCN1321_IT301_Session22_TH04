@@ -17,62 +17,69 @@ def show_km(tenths):
 
 
 def check_car(text):
-    """Loại xe "4" hoặc "7"; trả chuỗi đã bỏ khoảng trắng."""
-    text = text.strip()
-    if text not in RATES:
-        raise ValueError("Loại xe phải là 4 hoặc 7")
-    return text
+    """Chuẩn hóa và kiểm tra loại xe."""
+    car = text.strip()
+    if car in ("4", "7"):
+        return car
+    raise ValueError("Loại xe phải là 4 hoặc 7")
 
 
 def parse_km(text):
-    """Đọc quãng đường "12.5" (tối đa một chữ số thập phân, 0.1 đến 999.9); trả số nguyên theo đơn vị 0,1 km."""
-    text = text.strip()
-    parts = text.split(".")
+    """Chuyển chuỗi km sang đơn vị 0,1 km."""
     error = "Quãng đường phải từ 0.1 đến 999.9 km, tối đa một chữ số thập phân"
-    if len(parts) > 2 or not parts[0].isascii() or not parts[0].isdigit():
+    whole, dot, fraction = text.strip().partition(".")
+
+    # Kiểm tra từng phần trước khi đổi sang số nguyên.
+    if not whole or not whole.isascii() or not whole.isdecimal():
         raise ValueError(error)
-    if len(parts) == 2 and (len(parts[1]) != 1 or not parts[1].isascii() or not parts[1].isdigit()):
+    if dot:
+        if len(fraction) != 1 or not fraction.isascii() or not fraction.isdecimal():
+            raise ValueError(error)
+    else:
+        fraction = "0"
+
+    digits = (whole + fraction).lstrip("0")
+    if not digits or len(digits) > 4:
         raise ValueError(error)
-    whole = parts[0].lstrip("0") or "0"
-    if len(whole) > 3:
-        raise ValueError(error)
-    tenths = int(whole) * 10 + (int(parts[1]) if len(parts) == 2 else 0)
-    if not 1 <= tenths <= 9999:
-        raise ValueError(error)
-    return tenths
+    return int(digits)
 
 
 def tier_of(tenths):
-    """Bậc (0 đến 3) của quãng đường; ngưỡng thuộc bậc dưới ("đến 10 km" gồm 10 km). Dùng bisect, không if."""
+    """Trả chỉ số bậc, tính từ 0."""
     return bisect_left(LIMITS, tenths)
 
 
 def fare(car, tenths):
-    """Cước lũy tiến (đồng): mỗi bậc tính phần quãng đường nằm trong bậc đó nhân đơn giá của bậc."""
-    # Tính riêng phần quãng đường của từng bậc.
-    rates = RATES[car]
+    """Tính tiền bằng cách trừ dần quãng đường còn lại."""
+    remaining = tenths
     total = 0
-    low = 0
-    for k, high in enumerate(LIMITS):
-        if tenths <= low:
-            break
-        total += (min(tenths, high) - low) * rates[k] // 10
-        low = high
-    if tenths > LIMITS[-1]:
-        total += (tenths - LIMITS[-1]) * rates[-1] // 10
-    return total
+    previous = 0
+    rates = RATES[car]
+
+    for i, limit in enumerate(LIMITS):
+        distance = min(remaining, limit - previous)
+        total += distance * rates[i] // 10
+        remaining -= distance
+        previous = limit
+        if remaining == 0:
+            return total
+
+    # Phần còn lại thuộc bậc cuối.
+    return total + remaining * rates[-1] // 10
 
 
 def many_trips(car, text):
-    """Đọc "12.5; 0.8; 31" (bỏ phần rỗng); trả list (quãng đường, bậc, cước). Sai một chuyến thì báo "Chuyến thứ <k>: <lỗi>"."""
-    parts = [part.strip() for part in text.split(";") if part.strip()]
-    if not parts:
-        raise ValueError("Chưa nhập chuyến nào")
+    """Xử lý từng chuyến, bỏ qua phần rỗng."""
     rows = []
-    for k, part in enumerate(parts, 1):
+    for part in text.split(";"):
+        if not part.strip():
+            continue
         try:
-            tenths = parse_km(part)
+            distance = parse_km(part)
         except ValueError as error:
-            raise ValueError(f"Chuyến thứ {k}: {error}") from None
-        rows.append((tenths, tier_of(tenths), fare(car, tenths)))
+            raise ValueError(f"Chuyến thứ {len(rows) + 1}: {error}") from None
+        rows.append((distance, tier_of(distance), fare(car, distance)))
+
+    if not rows:
+        raise ValueError("Chưa nhập chuyến nào")
     return rows

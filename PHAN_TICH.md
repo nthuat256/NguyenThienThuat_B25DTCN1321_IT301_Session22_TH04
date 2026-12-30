@@ -1,47 +1,74 @@
-# Phân tích và thiết kế: cước taxi Vinasun
+# Thiết kế chương trình tính cước taxi theo bậc
 
-## 1. Input / Output
+## 1. Dữ liệu vào và kết quả
 
-| Chức năng | Input | Output hợp lệ | Bẫy |
-|---|---|---|---|
-| 1 | Loại xe hiện tại | Bảng cước | Không cần nhập thêm |
-| 2 | Chuỗi 4 hoặc 7 | Đang tính cho xe 4/7 chỗ | Lỗi: Loại xe phải là 4 hoặc 7; giữ xe cũ |
-| 3 | Chuỗi km | km, bậc, cước | 0, 1000, 12.55, 1,5, 5., chữ: Lỗi: Quãng đường phải từ 0.1 đến 999.9 km, tối đa một chữ số thập phân |
-| 4 | Chuỗi chuyến cách nhau bằng ; | Từng chuyến và tổng | Bỏ phần rỗng; nếu rỗng hết: Lỗi: Chưa nhập chuyến nào; nếu sai: Lỗi: Chuyến thứ k: <lỗi>; không in kết quả một phần |
-| 5 | 5 | Tạm biệt! | Kết thúc |
-| Menu sai | Giá trị khác 1–5 | Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5. | Quay lại menu |
+- Xem bảng cước: chỉ cần loại xe đang chọn, in các ngưỡng và đơn giá tương ứng. Mặc định là xe 4 chỗ.
+- Chọn xe: nhập 4 hoặc 7; ví dụ nhập 7 thì in "Đang tính cho xe 7 chỗ". Nếu nhập 5 thì báo "Lỗi: Loại xe phải là 4 hoặc 7" và không đổi xe.
+- Tính một chuyến: nhận chuỗi km, ví dụ 12.5, rồi in "12.5 km | bậc 3 | 188.200đ" với xe 4 chỗ.
+- Tính nhiều chuyến: nhận chuỗi phân cách bằng dấu chấm phẩy. Bỏ những mục rỗng. Khi mọi chuyến đều hợp lệ, in các dòng cước và tổng số chuyến, tổng tiền. Ví dụ 12.5; 0.8; 31 với xe 4 chỗ có tổng 635.000đ.
+- Thoát: chọn 5, in "Tạm biệt!" và kết thúc.
+- Chọn menu sai: in "Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5." rồi quay lại menu.
 
-## 2. Luồng chương trình và menu phụ
+### Các trường hợp cần kiểm tra
 
-Khởi tạo xe 4 chỗ. Lặp: in menu, đọc lựa chọn, gọi hàm tương ứng. Khi chọn xe, kiểm tra trước khi gán. Khi tính một chuyến, đọc km, xác định bậc, tính tiền rồi in. Khi tính nhiều chuyến, kiểm tra và tính toàn bộ vào list trước khi in. Bắt ValueError, in Lỗi: và quay lại menu. Chọn 5 thì thoát.
+| Trường hợp | Kết quả mong đợi |
+|---|---|
+| 1, 10, 30 km | Lần lượt thuộc bậc 1, 2, 3 |
+| 10.1 km | Bậc 3, xe 4 chỗ trả 155.560đ |
+| 0, 1000, 12.55, 1,5, 5., chữ | Lỗi: Quãng đường phải từ 0.1 đến 999.9 km, tối đa một chữ số thập phân |
+| 12.5 km | Chỉ tính 2.5 km ở giá bậc 3, không tính cả chuyến bằng giá bậc 3 |
+| 3; 0; 5 | Báo Lỗi: Chuyến thứ 2: Quãng đường phải từ 0.1 đến 999.9 km, tối đa một chữ số thập phân; không in dòng cước hay tổng |
+| ; | Lỗi: Chưa nhập chuyến nào |
+| 100.000 chuyến | Xử lý trong giới hạn 2 giây của bộ kiểm thử |
 
-## 3. bisect_left hay bisect_right: bảng bậc
+## 2. Luồng xử lý
 
-LIMITS = [10, 100, 300]. Bậc hiển thị bằng chỉ số bisect + 1.
+1. Đặt xe hiện tại là "4".
+2. In menu, đọc lựa chọn.
+3. Dùng match-case gọi chức năng tương ứng. Các hàm nhập và in nằm ở main.py, còn cuoc_taxi.py chỉ nhận dữ liệu và trả kết quả.
+4. Khi chọn xe, chỉ thay xe hiện tại sau khi kiểm tra thành công.
+5. Khi tính nhiều chuyến, nhận danh sách kết quả hoàn chỉnh từ many_trips trước khi in; nếu có lỗi thì chỉ báo lỗi.
+6. Bắt ValueError để chương trình tiếp tục, quay lại bước 2. Nếu chọn 5 hoặc hết dữ liệu nhập thì kết thúc.
 
-| km | tenths | bisect_left (bậc) | bisect_right (bậc) |
+## 3. Chọn phương pháp tìm bậc
+
+LIMITS = [10, 100, 300] là các ngưỡng tính theo 0,1 km.
+
+| Quãng đường (km) | Đơn vị 0,1 km | bisect_left (chỉ số / bậc) | bisect_right (chỉ số / bậc) |
+|---:|---:|---:|---:|
+| 1 | 10 | 0 / 1 | 1 / 2 |
+| 1.1 | 11 | 1 / 2 | 1 / 2 |
+| 10 | 100 | 1 / 2 | 2 / 3 |
+| 10.1 | 101 | 2 / 3 | 2 / 3 |
+| 30 | 300 | 2 / 3 | 3 / 4 |
+| 30.1 | 301 | 3 / 4 | 3 / 4 |
+
+bisect_left tìm vị trí chèn trước phần tử bằng nó, nên đúng ngưỡng vẫn ở bậc dưới. bisect_right chèn sau phần tử bằng nó nên sẽ sang bậc kế tiếp. Chọn bisect_left và cộng 1 khi in số bậc.
+
+## 4. Tính tiền bằng quãng đường còn lại
+
+Ban đầu remaining bằng toàn bộ quãng đường, total bằng 0, previous bằng 0.
+Với mỗi ngưỡng, độ rộng của bậc là limit - previous. Lấy phần nhỏ hơn giữa remaining và độ rộng đó, tính tiền bằng distance * rate // 10 rồi trừ distance khỏi remaining. Cập nhật previous thành limit. Nếu đã hết quãng đường thì trả tổng. Sau khi đi qua mọi ngưỡng, tính phần còn lại bằng giá bậc cuối.
+
+### Chạy tay 12.5 km, xe 4 chỗ
+
+| Bậc | Quãng đường tính tiền (đơn vị 0,1 km) | Còn lại | Tiền |
 |---|---:|---:|---:|
-| 1 | 10 | 0 (1) | 1 (2) |
-| 1.1 | 11 | 1 (2) | 1 (2) |
-| 10 | 100 | 1 (2) | 2 (3) |
-| 10.1 | 101 | 2 (3) | 2 (3) |
-| 30 | 300 | 2 (3) | 3 (4) |
-| 30.1 | 301 | 3 (4) | 3 (4) |
+| 1 | 10 | 115 | 12.000đ |
+| 2 | 90 | 25 | 142.200đ |
+| 3 | 25 | 0 | 34.000đ |
 
-Chọn bisect_left vì ngưỡng thuộc bậc dưới. tier_of không dùng if hoặc vòng lặp.
+Tổng = 12.000 + 142.200 + 34.000 = 188.200đ.
+Đúng 10 km thì tổng là 154.200đ; thêm 0.1 km mất 1.360đ.
 
-## 4. Cước lũy tiến: giải thuật, chạy tay 12.5 km
+Khi đọc 12.5, tách bằng partition(".") rồi ghép 12 và 5 thành 125. Nếu không có dấu chấm, ghép thêm 0. Kiểm tra chữ số trước khi chuyển sang int. Lưu số nguyên giúp tránh sai số biểu diễn của float khi so sánh ngưỡng. Các đơn giá trong bảng đều chia hết cho 10, vì vậy phép chia nguyên trong công thức cho kết quả chính xác.
 
-Duyệt các ngưỡng tăng dần. Mỗi bậc lấy min(quãng đường, ngưỡng trên) trừ ngưỡng dưới nếu còn quãng đường. Nhân đơn giá rồi chia 10. Phần vượt ngưỡng cuối tính theo đơn giá cuối.
+## 5. Thêm bậc và độ phức tạp
 
-Xe 4 chỗ, 125 đơn vị:
-- Bậc 1: 10 × 12000 / 10 = 12.000đ.
-- Bậc 2: 90 × 15800 / 10 = 142.200đ.
-- Bậc 3: 25 × 13600 / 10 = 34.000đ.
-- Tổng: 188.200đ.
+Với m ngưỡng, bisect_left tìm bậc mất O(log m) thời gian và O(1) bộ nhớ phụ. Hàm fare duyệt tối đa m ngưỡng nên mất O(m) thời gian, O(1) bộ nhớ phụ. Với n chuyến có độ dài chuỗi nhập giới hạn, thời gian xử lý là O(nm) (m >= 1), bộ nhớ O(n) để chứa các chuyến và danh sách chuỗi khi tách. Khi bảng cước cố định, thời gian tăng tuyến tính theo n.
 
-10 km = 154.200đ; 10.1 km = 155.560đ. Không nhân toàn bộ quãng đường với giá bậc cuối. Lưu số nguyên theo 0,1 km để tránh sai số biểu diễn float; các đơn giá hiện tại chia hết cho 10 nên phép chia nguyên cho kết quả chính xác.
+Nếu muốn thêm bậc, bổ sung ngưỡng vào LIMITS theo thứ tự tăng dần và cập nhật cả hai danh sách đơn giá trong RATES sao cho số giá bằng số ngưỡng cộng 1. Không cần thêm điều kiện if-elif hay sửa công thức tính tiền. Nếu đơn giá mới không chia hết cho 10, cần xác định quy tắc làm tròn tiền.
 
-## 5. Thêm bậc mới; Big-O
+## 6. Kiểm thử
 
-Thêm ngưỡng vào LIMITS đúng thứ tự tăng dần và cập nhật RATES của cả hai loại xe, đảm bảo số giá bằng số ngưỡng cộng một. Không sửa chuỗi if/elif hay thuật toán tra bậc. Với m ngưỡng, tra bậc O(log m), bộ nhớ phụ O(1). Tính cước O(m); n chuyến O(nm) và O(n) bộ nhớ kết quả. Với bảng cước cố định, thời gian tuyến tính theo số chuyến. Kiểm thử 100.000 chuyến bằng kiem_tra.py, giới hạn 2 giây; thời gian thực tế phụ thuộc máy.
+Chạy python kiem_tra.py với bộ kiểm tra giữ nguyên. Bốn mục kiểm tra gồm dữ liệu và ngưỡng, cước lũy tiến, nhiều chuyến (100.000 chuyến trong 2 giây), và kịch bản chạy menu.
